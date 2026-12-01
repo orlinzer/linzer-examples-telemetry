@@ -5,19 +5,20 @@ Real-Time Telemetry & Entity Tracker — a production-grade reference project de
 ## Architectural Approach: Lightweight `v1` + Pluggable `v2+` Stack
 
 This repository is engineered with **Hexagonal / Ports & Adapters boundaries** from day 1:
+
 - **`v1` (Lightweight Default):** Runs smoothly on any low-spec laptop (`docker compose up`) with minimal memory footprint and zero external API keys.
 - **`v2+` (Production-Scale Roadmap):** Core ingestion, streaming, and fan-out logic depend on explicit TypeScript interfaces so high-scale enterprise components can be swapped in via adapters and optional Docker Compose profiles without rewriting domain code.
 
-| Layer / Interface | `v1` Lightweight Default (Laptop-Ready) | `v2+` Planned Production Adapter |
-| --- | --- | --- |
-| **Runtime & Tooling** | Node.js 24 LTS (`>=24`), TypeScript (`strict`), `npm` workspaces, ESLint, Prettier, Vitest | Same workspace with horizontal service scaling |
-| **Ingest & Gateway** | `Fastify` + `ws`, Zod boundary validation, `pino` JSON logging | Horizontal stateless gateway replicas behind L7 LB |
-| **`StreamBroker`** | `RedisStreamsBroker` (`ioredis`, consumer groups + replay) | `KafkaBroker` — Apache Kafka / Redpanda (`--profile kafka`) |
-| **`TelemetryRepository`** | `PostgresBatchRepository` (`pg` batched SQL inserts + versioned SQL migrations) | `TimescaleRepository` / `ClickHouseRepository` |
-| **`HotStateStore`** | `RedisHotStateStore` (`ioredis` hashes) | Redis Cluster / Valkey |
-| **`RealtimeFanout`** | In-process coalesced WebSocket hub (100–250 ms tick) | Multi-node fan-out via Redis Pub/Sub or NATS |
-| **Observability** | Prometheus + pre-provisioned Grafana dashboards | OpenTelemetry (OTel) distributed tracing + metrics |
-| **Live Map UI** | React (`Vite` + HTML5 Canvas2D, zero API keys) | WebGL / Deck.gl renderer for 50k+ concurrent entities |
+| Layer / Interface         | `v1` Lightweight Default (Laptop-Ready)                                                    | `v2+` Planned Production Adapter                            |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| **Runtime & Tooling**     | Node.js 24 LTS (`>=24`), TypeScript (`strict`), `npm` workspaces, ESLint, Prettier, Vitest | Same workspace with horizontal service scaling              |
+| **Ingest & Gateway**      | `Fastify` + `ws`, Zod boundary validation, `pino` JSON logging                             | Horizontal stateless gateway replicas behind L7 LB          |
+| **`StreamBroker`**        | `RedisStreamsBroker` (`ioredis`, consumer groups + replay)                                 | `KafkaBroker` — Apache Kafka / Redpanda (`--profile kafka`) |
+| **`TelemetryRepository`** | `PostgresBatchRepository` (`pg` batched SQL inserts + versioned SQL migrations)            | `TimescaleRepository` / `ClickHouseRepository`              |
+| **`HotStateStore`**       | `RedisHotStateStore` (`ioredis` hashes)                                                    | Redis Cluster / Valkey                                      |
+| **`RealtimeFanout`**      | In-process coalesced WebSocket hub (100–250 ms tick)                                       | Multi-node fan-out via Redis Pub/Sub or NATS                |
+| **Observability**         | Prometheus + pre-provisioned Grafana dashboards                                            | OpenTelemetry (OTel) distributed tracing + metrics          |
+| **Live Map UI**           | React (`Vite` + HTML5 Canvas2D, zero API keys)                                             | WebGL / Deck.gl renderer for 50k+ concurrent entities       |
 
 ## Architecture Overview
 
@@ -49,15 +50,15 @@ flowchart LR
 
 ## Local Default Ports
 
-| Service | Default Host Port | Env Override |
-| --- | --- | --- |
-| Backend API & WebSocket | `8100` | `API_PORT` |
-| Frontend Dashboard | `3100` | `WEB_PORT` |
-| Grafana | `3101` | `GRAFANA_PORT` |
-| Prometheus | `9090` | `PROMETHEUS_PORT` |
-| PostgreSQL | `5432` | `POSTGRES_PORT` |
-| Redis | `6379` | `REDIS_PORT` |
-| Kafka / Redpanda *(`v2+` profile)* | `9092` | `KAFKA_PORT` |
+| Service                            | Default Host Port | Env Override      |
+| ---------------------------------- | ----------------- | ----------------- |
+| Backend API & WebSocket            | `8100`            | `API_PORT`        |
+| Frontend Dashboard                 | `3100`            | `WEB_PORT`        |
+| Grafana                            | `3101`            | `GRAFANA_PORT`    |
+| Prometheus                         | `9090`            | `PROMETHEUS_PORT` |
+| PostgreSQL                         | `5432`            | `POSTGRES_PORT`   |
+| Redis                              | `6379`            | `REDIS_PORT`      |
+| Kafka / Redpanda _(`v2+` profile)_ | `9092`            | `KAFKA_PORT`      |
 
 ## `v1` MVP Scope
 
@@ -75,6 +76,18 @@ flowchart LR
 - Kubernetes manifests or multi-region clustering
 - Full BI / historical reporting suite
 
+## Quickstart (Walking Skeleton)
+
+```bash
+npm install
+npm run format:check
+npm run lint
+npm run typecheck
+npm run build
+npm test
+docker compose config --quiet
+```
+
 ## Status
 
-M0 (Scope & Stack Lock) complete. Next milestone: M1 (Project Scaffolding & CI).
+M1 (Walking Skeleton + Hexagonal Interfaces + Compose + CI) complete. Next milestone: M2 (Redis Streams Ingestion, Coalesced WS Fan-out & Batched PostgreSQL Pipeline).

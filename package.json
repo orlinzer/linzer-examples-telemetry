@@ -1,0 +1,34 @@
+{
+  "name": "linzer-examples-telemetry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "npm run build -w @linzer-telemetry/shared && npm run typecheck --workspaces --if-present",
+    "build": "npm run build -w @linzer-telemetry/shared && npm run build -w @linzer-telemetry/api && npm run build -w @linzer-telemetry/web && npm run build -w @linzer-telemetry/loadgen",
+    "test": "vitest run",
+    "loadgen": "npm run start -w @linzer-telemetry/loadgen"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.24.0",
+    "@types/node": "^22.14.0",
+    "eslint": "^9.24.0",
+    "eslint-config-prettier": "^10.1.2",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.29.1",
+    "vitest": "^3.1.1"
+  }
+}
