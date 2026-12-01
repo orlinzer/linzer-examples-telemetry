@@ -90,4 +90,4 @@ docker compose config --quiet
 
 ## Status
 
-M2 (HTTP/WS Ingestion, Redis Streams Broker, Batched PostgreSQL Repository, Coalesced WS Fan-out with Backpressure & Prometheus Metrics) in progress on `feat/m2-core-pipeline`. Next milestone: M3 (Loadgen Benchmark & Pre-Provisioned Grafana Dashboard).
+M2 (HTTP/WS Ingestion, Redis Streams Broker, Batched PostgreSQL Repository, Coalesced WS Fan-out with Backpressure & Prometheus Metrics) complete. Next milestone: M3 (Loadgen Benchmark & Pre-Provisioned Grafana Dashboard).
