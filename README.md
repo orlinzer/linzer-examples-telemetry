@@ -1,82 +1,75 @@
 # linzer-examples-telemetry
 
-Real-Time Telemetry & Entity Tracker — a production-grade reference project demonstrating high-throughput live entity tracking, real-time WebSocket fan-out, backpressure handling, and observability for 1,000+ concurrent entities.
+[![CI](https://github.com/orlinzer/linzer-examples-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/orlinzer/linzer-examples-telemetry/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-## Architectural Approach: Lightweight `v1` + Pluggable `v2+` Stack
+Real-Time Telemetry & Entity Tracker in **TypeScript / Node.js 24** — demonstrating high-throughput HTTP/WebSocket ingestion, Redis Streams processing, batched PostgreSQL persistence, coalesced WebSocket fan-out with slow-consumer backpressure protection, Prometheus + Grafana observability, and a 60 FPS Canvas2D live entity map.
 
-This repository is engineered with **Hexagonal / Ports & Adapters boundaries** from day 1:
+---
 
-- **`v1` (Lightweight Default):** Runs smoothly on any low-spec laptop (`docker compose up`) with minimal memory footprint and zero external API keys.
-- **`v2+` (Production-Scale Roadmap):** Core ingestion, streaming, and fan-out logic depend on explicit TypeScript interfaces so high-scale enterprise components can be swapped in via adapters and optional Docker Compose profiles without rewriting domain code.
+## Observed Throughput & Latency Proof
 
-| Layer / Interface         | `v1` Lightweight Default (Laptop-Ready)                                                    | `v2+` Planned Production Adapter                            |
-| ------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| **Runtime & Tooling**     | Node.js 24 LTS (`>=24`), TypeScript (`strict`), `npm` workspaces, ESLint, Prettier, Vitest | Same workspace with horizontal service scaling              |
-| **Ingest & Gateway**      | `Fastify` + `ws`, Zod boundary validation, `pino` JSON logging                             | Horizontal stateless gateway replicas behind L7 LB          |
-| **`StreamBroker`**        | `RedisStreamsBroker` (`ioredis`, consumer groups + replay)                                 | `KafkaBroker` — Apache Kafka / Redpanda (`--profile kafka`) |
-| **`TelemetryRepository`** | `PostgresBatchRepository` (`pg` batched SQL inserts + versioned SQL migrations)            | `TimescaleRepository` / `ClickHouseRepository`              |
-| **`HotStateStore`**       | `RedisHotStateStore` (`ioredis` hashes)                                                    | Redis Cluster / Valkey                                      |
-| **`RealtimeFanout`**      | In-process coalesced WebSocket hub (100–250 ms tick)                                       | Multi-node fan-out via Redis Pub/Sub or NATS                |
-| **Observability**         | Prometheus + pre-provisioned Grafana dashboards                                            | OpenTelemetry (OTel) distributed tracing + metrics          |
-| **Live Map UI**           | React (`Vite` + HTML5 Canvas2D, zero API keys)                                             | WebGL / Deck.gl renderer for 50k+ concurrent entities       |
+Reproducible single-command benchmark (`npm run bench`, 1,000 concurrent moving entities × 10 ticks = 10,000 events, Node.js 24, Linux x86_64):
 
-## Architecture Overview
+| Metric                                     | Observed Value                                 |
+| ------------------------------------------ | ---------------------------------------------- |
+| Concurrent live entities simulated         | `1,000`                                        |
+| Total events ingested & persisted          | `10,000 / 10,000` (100% acked after persist)   |
+| Sustained ingest throughput                | **`~89,500 events/sec`**                       |
+| HTTP batch latency (`p50` / `p95` / `p99`) | **`4.22 ms`** / **`6.55 ms`** / **`28.23 ms`** |
+| Coalesced WebSocket delta broadcasts       | `2` ticks (`2,000` entity updates delivered)   |
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    LG[Load Generator / Producers] -->|HTTP Batch / WS| API[Ingest API & WS Gateway]
-    API -->|StreamBroker| RS[(Redis Streams v1 / Kafka v2+)]
-    RS -->|Consumer Group| PROC[Stream Processor]
-    PROC -->|HotStateStore| RH[(Redis State)]
-    PROC -->|TelemetryRepository| PG[(PostgreSQL v1 / TimescaleDB v2+)]
-    PROC -->|RealtimeFanout| WS[Coalesced WebSocket Hub]
-    WS --> UI[React Canvas2D Dashboard]
-    API & PROC -->|/metrics| PROM[Prometheus]
-    PROM --> GRAF[Grafana]
+    LG["CLI Load Generator / Producers"] -->|"HTTP Batch & /ws/ingest (Zod)"| API["Fastify Ingest API & WS Gateway"]
+    API -->|"StreamBroker"| RS[("Redis Streams v1 / Kafka v2+")]
+    RS -->|"Consumer Group + XACK"| PROC["TelemetryProcessor"]
+    PROC -->|"HotStateStore"| RH[("Redis Hash State")]
+    PROC -->|"TelemetryRepository (Batched SQL)"| PG[("PostgreSQL v1 / TimescaleDB v2+")]
+    PROC -->|"RealtimeFanout (150ms Coalesced Tick)"| WS["Coalesced WS Hub (/ws/stream)"]
+    WS -->|"Nginx Proxy"| UI["React + 60 FPS Canvas2D Dashboard"]
+    API & PROC -->|"/metrics"| PROM["Prometheus"]
+    PROM --> GRAF["Pre-Provisioned Grafana Dashboard"]
 ```
 
-## Planned Monorepo Layout (`npm` Workspaces)
+### Monorepo Layout (`npm` Workspaces)
 
 ```text
-├── apps/
-│   ├── api/            # Fastify + ws ingest gateway, stream processor, WS fan-out hub, /metrics
-│   └── web/            # React (Vite) + HTML5 Canvas2D live entity dashboard
-├── packages/
-│   └── shared/         # Shared domain types, Zod schemas, and WS/HTTP protocol contracts
-├── tools/
-│   └── loadgen/        # CLI load generator (1,000–5,000 concurrent moving entities)
-└── docker-compose.yml  # Full local stack + pre-provisioned Prometheus & Grafana
+├── packages/shared/     # Single source of truth: Zod event/batch schemas & 4 hexagonal port interfaces
+├── apps/api/            # Fastify gateway, TelemetryProcessor, Redis/Postgres/WS adapters, prom-client /metrics, bench.ts
+├── apps/web/            # React (Vite) + 60 FPS HTML5 Canvas2D live map, status filters, inspector & Nginx WS proxy
+├── tools/loadgen/       # CLI load generator (1,000–5,000 moving entities) with p50/p95/p99 latency reporting
+├── infra/               # Prometheus scrape config & pre-provisioned Grafana dashboard JSON
+├── migrations/          # PostgreSQL telemetry_events schema & composite entity/timestamp index
+├── docs/benchmarks.md   # Loadgen usage, observability guide & baseline numbers
+└── docker-compose.yml   # Full 6-service stack on non-overlapping local ports
 ```
 
-## Local Default Ports
+---
 
-| Service                            | Default Host Port | Env Override      |
-| ---------------------------------- | ----------------- | ----------------- |
-| Backend API & WebSocket            | `8100`            | `API_PORT`        |
-| Frontend Dashboard                 | `3100`            | `WEB_PORT`        |
-| Grafana                            | `3101`            | `GRAFANA_PORT`    |
-| Prometheus                         | `9090`            | `PROMETHEUS_PORT` |
-| PostgreSQL                         | `5432`            | `POSTGRES_PORT`   |
-| Redis                              | `6379`            | `REDIS_PORT`      |
-| Kafka / Redpanda _(`v2+` profile)_ | `9092`            | `KAFKA_PORT`      |
+## Quickstart
 
-## `v1` MVP Scope
+### Option 1: Full Production-Like Stack via Docker Compose
 
-- **Real-time ingestion & streaming:** Validated HTTP batch and WebSocket telemetry ingestion published through the `StreamBroker` interface (`RedisStreamsBroker` in `v1`).
-- **Coalesced WebSocket fan-out & backpressure:** Throttled delta broadcasts (100–250 ms tick) with slow-consumer buffer protection (`bufferedAmount` thresholds) and graceful `SIGTERM` shutdown.
-- **Write-behind persistence:** Hot entity state in Redis (`HotStateStore`) paired with async batched SQL writes through `TelemetryRepository` (`pg` + versioned SQL migrations in `v1`).
-- **Built-in CLI load generator:** Simulates 1,000–5,000 concurrent moving entities at configurable Hz to reproduce throughput and latency metrics locally.
-- **Observability out of the box:** Prometheus metrics and pre-provisioned Grafana dashboards covering ingestion rate, WS broadcast p95/p99 latency, stream lag, DB flush latency, and active connections.
-- **Live Canvas2D dashboard:** Smooth 60 FPS live entity visualization with status filters, entity inspector, and live throughput stats.
+```bash
+docker compose up --build -d
 
-## `v1` Non-Goals (Intentional Boundaries)
+# Stream 1,500 concurrent moving entities at 2 Hz for 30 seconds
+LOADGEN_DRY_RUN=false LOADGEN_ENTITIES=1500 LOADGEN_RATE_HZ=2 LOADGEN_DURATION_SEC=30 npm run loadgen
+```
 
-- User authentication / multi-tenant RBAC UI
-- External paid map tile providers
-- Kubernetes manifests or multi-region clustering
-- Full BI / historical reporting suite
+Open in your browser:
 
-## Verification, Load Generation & Observability
+- **Live Canvas2D Map Dashboard:** `http://127.0.0.1:3100`
+- **Grafana Pre-Provisioned Dashboard:** `http://127.0.0.1:3101` (`admin` / `admin` → _Telemetry → Linzer Telemetry — Real-Time Pipeline Overview_)
+- **Prometheus:** `http://127.0.0.1:9090`
+- **API Probes & Metrics:** `http://127.0.0.1:8100/healthz`, `/readyz`, `/metrics`
+
+### Option 2: Zero-Docker Local Verification & Benchmark
 
 ```bash
 npm install
@@ -86,11 +79,63 @@ npm run typecheck
 npm run build
 npm test
 npm run bench
-docker compose config --quiet
 ```
 
-See [docs/benchmarks.md](./docs/benchmarks.md) for full load-generator usage (`1,000–5,000` concurrent entities), observed throughput (`~89.5k events/sec` in-process, `p95 = 6.55 ms`), and the pre-provisioned Grafana dashboard at `http://127.0.0.1:3101`.
+### Default Local Host Ports
 
-## Status
+| Service                            | Host Port | Env Override      |
+| ---------------------------------- | --------- | ----------------- |
+| Backend API & WebSocket            | `8100`    | `API_PORT`        |
+| Live Map Web Dashboard (Nginx)     | `3100`    | `WEB_PORT`        |
+| Grafana                            | `3101`    | `GRAFANA_PORT`    |
+| Prometheus                         | `9090`    | `PROMETHEUS_PORT` |
+| PostgreSQL                         | `5432`    | `POSTGRES_PORT`   |
+| Redis                              | `6379`    | `REDIS_PORT`      |
+| Kafka / Redpanda _(`v2+` profile)_ | `9092`    | `KAFKA_PORT`      |
 
-M4 (60 FPS React + HTML5 Canvas2D Live Entity Map, Status Filters, Entity Inspector & Nginx WS Proxy) complete. Next milestone: M5 (Senior/Lead Docs, Audit & `v1.0.0` Release).
+---
+
+## Key Engineering Highlights
+
+- **Coalesced WebSocket fan-out & explicit backpressure:** Accumulates the latest state per `entityId` inside a `Map` between ticks (`WS_BROADCAST_INTERVAL_MS=150`), serializes each delta frame once, and disconnects slow consumers whose `bufferedAmount` exceeds `WS_MAX_BUFFERED_BYTES` (close code `1008`) while incrementing `telemetry_ws_slow_consumers_dropped_total`.
+- **Ack-after-persist batched writes:** `TelemetryProcessor` buffers incoming stream records and flushes parameterized multi-row SQL inserts by batch size (`DB_BATCH_SIZE=500`) or interval (`DB_FLUSH_INTERVAL_MS=500`), only issuing `XACK` after persistence succeeds — and drains remaining buffered rows cleanly on `SIGTERM`/`SIGINT`.
+- **Shared Zod boundary contracts:** `@linzer-telemetry/shared` guarantees HTTP ingest, WebSocket frames, loadgen payloads, and strict TypeScript types (`noUncheckedIndexedAccess: true`) never drift.
+- **Zero-API-key 60 FPS Canvas2D map:** Renders 1,000+ moving entities smoothly with DPR scaling, status filters, search, click-to-inspect details, and a built-in Demo Simulator toggle.
+- **Out-of-the-box observability:** Real `prom-client` counters, gauges, and latency histograms automatically scraped by Prometheus and charted in Grafana.
+
+---
+
+## Design Decisions & Trade-offs
+
+| Decision                                                  | Why                                                                                                  | Alternative Rejected                                      | When to Revisit                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Redis Streams (`v1`) behind `StreamBroker` interface      | Low RAM footprint on any laptop while preserving consumer groups, backpressure, and replay semantics | Mandatory Kafka/ZooKeeper cluster on day 1                | Plug in `KafkaBroker` (`--profile kafka`) when multi-partition horizontal throughput exceeds a single Redis node |
+| Coalesced 150ms delta fan-out + `bufferedAmount` eviction | Caps browser render work and bounds server socket memory under 1,000+ entities and slow clients      | Unbounded per-event immediate WS broadcast                | Add Redis Pub/Sub or NATS fan-out adapter in `v2+` when scaling horizontally across multiple gateway replicas    |
+| Write-behind batched PostgreSQL inserts (`pg`)            | Reduces DB round-trips by ~500× vs per-event inserts while keeping SQL migrations simple             | Per-event synchronous `INSERT` on the ingest request path | Swap `TelemetryRepository` for `TimescaleRepository` / `ClickHouseRepository` for multi-billion-row retention    |
+| HTML5 Canvas2D instead of DOM nodes or paid map SDKs      | Renders 1,000–5,000 moving entities smoothly at 60 FPS with zero external tile API keys              | React SVG/DOM markers (janky >300 nodes) or Mapbox keys   | Swap renderer to WebGL / Deck.gl when scaling past 20k–50k simultaneous points                                   |
+
+---
+
+## Verification & Benchmarks
+
+- **Quality Gates:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (**9 tests across 4 test files**), `npm run bench`, and `docker compose config --quiet`.
+- **Details:** See [docs/benchmarks.md](./docs/benchmarks.md) for live loadgen commands and Grafana panel metrics.
+
+---
+
+## Production Roadmap (`v2+` Pluggable Adapters)
+
+| Port Interface        | `v1` Lightweight Default (Laptop-Ready) | `v2+` Planned Production Adapter               | Activation Mechanism                     |
+| --------------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------- |
+| `StreamBroker`        | `RedisStreamsBroker` (`ioredis`)        | `KafkaBroker` (Apache Kafka / Redpanda)        | `STORAGE_MODE=kafka` + `--profile kafka` |
+| `TelemetryRepository` | `PostgresBatchRepository` (`pg`)        | `TimescaleRepository` / `ClickHouseRepository` | Adapter config switch + Compose profile  |
+| `HotStateStore`       | `RedisHotStateStore` (`ioredis` hashes) | Redis Cluster / Valkey                         | Cluster URL configuration                |
+| `RealtimeFanout`      | `CoalescedWebSocketFanout` (in-process) | Multi-node Redis Pub/Sub / NATS fan-out        | `FANOUT_MODE=redis-pubsub`               |
+| Observability         | Prometheus + Grafana                    | OpenTelemetry distributed tracing              | OTel SDK instrumentation                 |
+
+### Explicit `v1` Non-Goals
+
+- User authentication / multi-tenant RBAC UI
+- External paid map tile providers
+- Kubernetes manifests or multi-region clustering
+- Full BI / historical reporting suite
