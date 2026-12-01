@@ -90,4 +90,4 @@ docker compose config --quiet
 
 ## Status
 
-M1 (Walking Skeleton + Hexagonal Interfaces + Compose + CI) complete. Next milestone: M2 (Redis Streams Ingestion, Coalesced WS Fan-out & Batched PostgreSQL Pipeline).
+M2 (HTTP/WS Ingestion, Redis Streams Broker, Batched PostgreSQL Repository, Coalesced WS Fan-out with Backpressure & Prometheus Metrics) complete. Next milestone: M3 (Loadgen Benchmark & Pre-Provisioned Grafana Dashboard).

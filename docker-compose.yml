@@ -15,6 +15,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      STORAGE_MODE: ${STORAGE_MODE:-redis-postgres}
       API_HOST: ${API_HOST:-0.0.0.0}
       API_PORT: 8100
       DATABASE_URL: postgres://${POSTGRES_USER:-telemetry}:${POSTGRES_PASSWORD:-telemetry_local_dev_only}@postgres:5432/${POSTGRES_DB:-telemetry}

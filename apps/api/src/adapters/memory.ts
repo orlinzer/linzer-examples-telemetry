@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 import type {
   ConsumerGroupOptions,
   EntityState,
@@ -10,39 +12,81 @@ import type {
 } from '@linzer-telemetry/shared';
 
 /**
- * In-memory walking-skeleton adapters used during M1 and CI tests.
- * Milestone M2 plugs in RedisStreamsBroker, PostgresBatchRepository,
- * RedisHotStateStore, and the coalesced WebSocket fan-out hub.
+ * In-memory adapters for zero-dependency local runs and deterministic CI integration tests.
  */
 export class InMemoryStreamBroker implements StreamBroker {
   private readonly records: StreamRecord[] = [];
+  private readonly acked = new Set<string>();
+  private readonly events = new EventEmitter();
+  private cursor = 0;
   private seq = 0;
 
-  async publishBatch(events: readonly TelemetryEvent[]): Promise<number> {
-    for (const event of events) {
+  async publishBatch(batch: readonly TelemetryEvent[]): Promise<number> {
+    for (const event of batch) {
       this.seq += 1;
       this.records.push({ id: `${Date.now()}-${this.seq}`, event });
     }
-    return events.length;
+    this.events.emit('data');
+    return batch.length;
   }
 
   async consumeGroup(
-    _options: ConsumerGroupOptions,
+    options: ConsumerGroupOptions,
     handler: (records: readonly StreamRecord[]) => Promise<void>,
     signal: AbortSignal,
   ): Promise<void> {
-    if (!signal.aborted && this.records.length > 0) {
-      await handler([...this.records]);
+    while (!signal.aborted) {
+      if (this.cursor < this.records.length) {
+        const end = Math.min(this.cursor + options.batchSize, this.records.length);
+        const slice = this.records.slice(this.cursor, end);
+        this.cursor = end;
+        await handler(slice);
+        continue;
+      }
+
+      await new Promise<void>((resolve) => {
+        const onData = () => {
+          cleanup();
+          resolve();
+        };
+        const onAbort = () => {
+          cleanup();
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve();
+        }, options.blockMs);
+
+        const cleanup = () => {
+          clearTimeout(timer);
+          this.events.off('data', onData);
+          signal.removeEventListener('abort', onAbort);
+        };
+
+        this.events.once('data', onData);
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
     }
   }
 
-  async acknowledge(_group: string, _ids: readonly string[]): Promise<void> {}
+  async acknowledge(_group: string, ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      this.acked.add(id);
+    }
+  }
+
+  acknowledgedCount(): number {
+    return this.acked.size;
+  }
 
   async healthCheck(): Promise<boolean> {
     return true;
   }
 
-  async close(): Promise<void> {}
+  async close(): Promise<void> {
+    this.events.removeAllListeners();
+  }
 }
 
 export class InMemoryTelemetryRepository implements TelemetryRepository {
@@ -58,6 +102,10 @@ export class InMemoryTelemetryRepository implements TelemetryRepository {
       .filter((event) => event.entityId === entityId)
       .slice(-limit)
       .reverse();
+  }
+
+  totalCount(): number {
+    return this.events.length;
   }
 
   async healthCheck(): Promise<boolean> {
@@ -93,11 +141,21 @@ export class InMemoryHotStateStore implements HotStateStore {
 
 export class InMemoryRealtimeFanout implements RealtimeFanout {
   private readonly pending = new Map<string, EntityState>();
+  readonly publishedTicks: EntityState[][] = [];
 
   enqueueDelta(states: readonly EntityState[]): void {
     for (const state of states) {
       this.pending.set(state.entityId, state);
     }
+  }
+
+  flushForTest(): EntityState[] {
+    const batch = Array.from(this.pending.values());
+    this.pending.clear();
+    if (batch.length > 0) {
+      this.publishedTicks.push(batch);
+    }
+    return batch;
   }
 
   activeConnections(): number {
