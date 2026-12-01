@@ -76,7 +76,7 @@ flowchart LR
 - Kubernetes manifests or multi-region clustering
 - Full BI / historical reporting suite
 
-## Quickstart (Walking Skeleton)
+## Verification, Load Generation & Observability
 
 ```bash
 npm install
@@ -85,9 +85,12 @@ npm run lint
 npm run typecheck
 npm run build
 npm test
+npm run bench
 docker compose config --quiet
 ```
 
+See [docs/benchmarks.md](./docs/benchmarks.md) for full load-generator usage (`1,000–5,000` concurrent entities), observed throughput (`~89.5k events/sec` in-process, `p95 = 6.55 ms`), and the pre-provisioned Grafana dashboard at `http://127.0.0.1:3101`.
+
 ## Status
 
-M2 (HTTP/WS Ingestion, Redis Streams Broker, Batched PostgreSQL Repository, Coalesced WS Fan-out with Backpressure & Prometheus Metrics) complete. Next milestone: M3 (Loadgen Benchmark & Pre-Provisioned Grafana Dashboard).
+M3 (Load Generator Percentiles, In-Process Benchmark & Pre-Provisioned Grafana Dashboard) complete. Next milestone: M4 (Canvas2D Live Map Dashboard).
