@@ -93,4 +93,4 @@ See [docs/benchmarks.md](./docs/benchmarks.md) for full load-generator usage (`1
 
 ## Status
 
-M3 (Load Generator Percentiles, In-Process Benchmark & Pre-Provisioned Grafana Dashboard) complete. Next milestone: M4 (Canvas2D Live Map Dashboard).
+M4 (60 FPS React + HTML5 Canvas2D Live Entity Map, Status Filters, Entity Inspector & Nginx WS Proxy) complete. Next milestone: M5 (Senior/Lead Docs, Audit & `v1.0.0` Release).
