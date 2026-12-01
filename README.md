@@ -90,4 +90,4 @@ docker compose config --quiet
 
 ## Status
 
-M1 (Walking Skeleton + Hexagonal Interfaces + Compose + CI) in progress on `feat/m1-walking-skeleton`. Next milestone: M2 (Redis Streams Ingestion, Coalesced WS Fan-out & Batched PostgreSQL Pipeline).
+M1 (Walking Skeleton + Hexagonal Interfaces + Compose + CI) complete. Next milestone: M2 (Redis Streams Ingestion, Coalesced WS Fan-out & Batched PostgreSQL Pipeline).
