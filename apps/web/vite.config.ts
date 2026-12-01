@@ -6,5 +6,12 @@ export default defineConfig({
   server: {
     port: 3100,
     host: true,
+    proxy: {
+      '/api': 'http://127.0.0.1:8100',
+      '/ws': {
+        target: 'ws://127.0.0.1:8100',
+        ws: true,
+      },
+    },
   },
 });
