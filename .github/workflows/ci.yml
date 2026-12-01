@@ -42,6 +42,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Run in-process throughput benchmark
+        run: npm run bench
+
   docker:
     name: Docker Build & Compose Validation
     runs-on: ubuntu-latest

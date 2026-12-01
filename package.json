@@ -19,6 +19,7 @@
     "typecheck": "npm run build -w @linzer-telemetry/shared && npm run typecheck --workspaces --if-present",
     "build": "npm run build -w @linzer-telemetry/shared && npm run build -w @linzer-telemetry/api && npm run build -w @linzer-telemetry/web && npm run build -w @linzer-telemetry/loadgen",
     "test": "vitest run",
+    "bench": "npm run build -w @linzer-telemetry/shared && npm run build -w @linzer-telemetry/api && node apps/api/dist/bench.js",
     "loadgen": "npm run start -w @linzer-telemetry/loadgen"
   },
   "devDependencies": {
