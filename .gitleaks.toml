@@ -1,0 +1,4 @@
+title = "linzer-examples-telemetry Gitleaks Configuration"
+
+[extend]
+useDefault = true
